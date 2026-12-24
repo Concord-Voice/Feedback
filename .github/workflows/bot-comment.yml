@@ -1,0 +1,49 @@
+name: Bot comment
+
+# Posts an issue comment as github-actions[bot], so automated status updates
+# do not come from a maintainer's personal account. Only people and tools with
+# write access to this repository can start it.
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+        type: number
+      body:
+        description: Comment text (Markdown)
+        required: true
+        type: string
+      label:
+        description: Existing label to add as well (optional)
+        required: false
+        type: string
+
+run-name: "Bot comment on #${{ inputs.issue }}"
+
+permissions: {}
+
+jobs:
+  comment:
+    name: Comment
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Post the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ inputs.issue }}
+          BODY: ${{ inputs.body }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]] || { echo "::error::issue must be a whole number"; exit 1; }
+          [[ "$BODY" =~ [^[:space:]] ]] || { echo "::error::body is empty"; exit 1; }
+          gh issue comment "$ISSUE" --body-file - <<<"$BODY"
+          if [[ -n "$LABEL" ]]; then
+            gh issue edit "$ISSUE" --add-label "$LABEL"
+          fi
